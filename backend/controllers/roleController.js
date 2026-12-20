@@ -1,7 +1,40 @@
 const roleService = require('../services/roleService');
+const permissionService = require('../services/permissionService');
 
-const getCatalog = (req, res) => {
-  return res.status(200).json({ data: roleService.getCatalog() });
+const getCatalog = async (req, res, next) => {
+  try {
+    const permissions = await roleService.getCatalog();
+    return res.status(200).json({ data: permissions });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const createPermission = async (req, res, next) => {
+  try {
+    const permission = await permissionService.createPermission(req.body || {});
+    return res.status(201).json({ data: permission });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const updatePermission = async (req, res, next) => {
+  try {
+    const permission = await permissionService.updatePermission(req.params.id, req.body || {});
+    return res.status(200).json({ data: permission });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const deletePermission = async (req, res, next) => {
+  try {
+    const result = await permissionService.deletePermission(req.params.id);
+    return res.status(200).json({ data: result });
+  } catch (err) {
+    return next(err);
+  }
 };
 
 const listRoles = async (req, res, next) => {
@@ -42,6 +75,9 @@ const deleteRole = async (req, res, next) => {
 
 module.exports = {
   getCatalog,
+  createPermission,
+  updatePermission,
+  deletePermission,
   listRoles,
   createRole,
   updateRole,

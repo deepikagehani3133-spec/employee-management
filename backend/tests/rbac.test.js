@@ -154,4 +154,55 @@ describe('Phase 1: Dynamic RBAC & User Role Management', () => {
       .set('Authorization', `Bearer ${empToken}`);
     expect(usersRes.status).toBe(403);
   });
+
+  test('Permissions catalog is DB-backed: Admin can create, assign, update, and delete custom permissions', async () => {
+    const createPerm = await request(app)
+      .post('/api/roles/permissions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        key: 'reports.view',
+        group: 'Reports',
+        label: 'View analytics reports',
+        description: 'Allows viewing exported dashboards',
+      });
+    expect(createPerm.status).toBe(201);
+    const permId = createPerm.body.data._id;
+
+    // Update metadata
+    const updPerm = await request(app)
+      .patch(`/api/roles/permissions/${permId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ label: 'View executive reports' });
+    expect(updPerm.status).toBe(200);
+    expect(updPerm.body.data.label).toBe('View executive reports');
+
+    // Assign custom permission to custom role
+    const roleRes = await request(app)
+      .post('/api/roles')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'ANALYST', label: 'Analyst', permissions: ['reports.view'] });
+    expect(roleRes.status).toBe(201);
+
+    // Deleting custom permission removes it from DB and pulls it from roles
+    const delPerm = await request(app)
+      .delete(`/api/roles/permissions/${permId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delPerm.status).toBe(200);
+
+    const rolesAfter = await request(app)
+      .get('/api/roles')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const analystRole = rolesAfter.body.data.find((r) => r.name === 'ANALYST');
+    expect(analystRole.permissions).not.toContain('reports.view');
+
+    // System permission cannot be deleted
+    const catRes = await request(app)
+      .get('/api/roles/permissions')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const sysPerm = catRes.body.data.find((p) => p.isSystem);
+    const delSys = await request(app)
+      .delete(`/api/roles/permissions/${sysPerm._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delSys.status).toBe(400);
+  });
 });

@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Employee = require('../models/Employee');
 const Holiday = require('../models/Holiday');
 const roleService = require('../services/roleService');
+const permissionService = require('../services/permissionService');
 const leaveTypeService = require('../services/leaveTypeService');
 const settingsService = require('../services/settingsService');
 const { hash } = require('../utils/password');
@@ -14,6 +15,7 @@ async function seed() {
     console.log('Connected to MongoDB for seeding...');
 
     // Ensure dynamic system defaults exist
+    await permissionService.ensureDefaultPermissions();
     await roleService.ensureDefaultRoles();
     await leaveTypeService.ensureDefaultLeaveTypes();
     await settingsService.getSettings();

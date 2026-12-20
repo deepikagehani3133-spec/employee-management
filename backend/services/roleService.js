@@ -1,21 +1,18 @@
 const roleRepo = require('../repositories/roleRepository');
 const userRepo = require('../repositories/userRepository');
-const {
-  PERMISSION_CATALOG,
-  PERMISSION_KEYS,
-  DEFAULT_ROLES,
-  DEFAULT_ROLE_MAP,
-} = require('../config/permissions');
+const permissionService = require('./permissionService');
+const { DEFAULT_ROLES, DEFAULT_ROLE_MAP } = require('../config/permissions');
 const AppError = require('../utils/AppError');
 
 const ROLE_NAME_REGEX = /^[A-Z][A-Z0-9_]{1,39}$/;
 
-const validatePermissions = (permissions) => {
+const validatePermissions = async (permissions) => {
   if (!Array.isArray(permissions)) {
     throw AppError.badRequest('permissions must be an array of strings');
   }
-  const unique = [...new Set(permissions.map((p) => String(p).trim()).filter(Boolean))];
-  const invalid = unique.filter((p) => p !== '*' && !PERMISSION_KEYS.includes(p));
+  const unique = [...new Set(permissions.map((p) => String(p).trim().toLowerCase()).filter(Boolean))];
+  const validKeys = await permissionService.getAllPermissionKeys();
+  const invalid = unique.filter((p) => p !== '*' && !validKeys.includes(p));
   if (invalid.length > 0) {
     throw AppError.badRequest(`Invalid permission key(s): ${invalid.join(', ')}`);
   }
@@ -23,6 +20,7 @@ const validatePermissions = (permissions) => {
 };
 
 const ensureDefaultRoles = async () => {
+  await permissionService.ensureDefaultPermissions();
   for (const def of DEFAULT_ROLES) {
     const existing = await roleRepo.findByName(def.name);
     if (!existing) {
@@ -43,7 +41,7 @@ const getPermissionsForRole = async (roleName) => {
   return [];
 };
 
-const getCatalog = () => PERMISSION_CATALOG;
+const getCatalog = () => permissionService.listPermissions();
 
 const listRoles = async () => {
   await ensureDefaultRoles();
@@ -70,7 +68,7 @@ const createRole = async ({ name, label, description = '', permissions = [] } = 
     throw AppError.conflict(`Role ${normalizedName} already exists`);
   }
 
-  const cleanPerms = validatePermissions(permissions);
+  const cleanPerms = await validatePermissions(permissions);
   if (cleanPerms.includes('*')) {
     throw AppError.badRequest('Wildcard "*" permission is reserved for the ADMIN role');
   }
@@ -103,7 +101,7 @@ const updateRole = async (id, { label, description, permissions } = {}) => {
   }
 
   if (permissions !== undefined) {
-    const cleanPerms = validatePermissions(permissions);
+    const cleanPerms = await validatePermissions(permissions);
     if (role.name === 'ADMIN') {
       throw AppError.badRequest('ADMIN role permissions cannot be restricted to prevent lockout');
     }

@@ -6,7 +6,7 @@ import { AuthContext } from 'contexts/AuthContext';
 import { getSystemSettings, updateSystemSettings } from 'api/settings';
 import { createLeaveType, deleteLeaveType, listLeaveTypes, updateLeaveType } from 'api/leaveTypes';
 import { createHoliday, deleteHoliday, listHolidays, updateHoliday } from 'api/holidays';
-import { createRole, deleteRole, getPermissionCatalog, listRoles, updateRole } from 'api/roles';
+import { createPermission, createRole, deletePermission, deleteRole, getPermissionCatalog, listRoles, updateRole } from 'api/roles';
 import { assignUserRole, listUsers } from 'api/users';
 
 const DAY_OPTIONS = [
@@ -260,6 +260,9 @@ export default function AdminSettings() {
   const [showNewRoleModal, setShowNewRoleModal] = useState(false);
   const [newRoleForm, setNewRoleForm] = useState({ name: '', label: '', description: '' });
   const [newRoleError, setNewRoleError] = useState(null);
+  const [showNewPermModal, setShowNewPermModal] = useState(false);
+  const [newPermForm, setNewPermForm] = useState({ key: '', group: '', label: '', description: '' });
+  const [newPermError, setNewPermError] = useState(null);
 
   const loadRolesData = useCallback(async () => {
     if (!canRoles && !canUsers) return;
@@ -330,6 +333,36 @@ export default function AdminSettings() {
       setRoleDraftPerms(created.permissions || []);
     } catch (err) {
       setNewRoleError(err.message || 'Failed to create role');
+    }
+  };
+
+  const handleCreatePermission = async (e) => {
+    e.preventDefault();
+    setNewPermError(null);
+    try {
+      const created = await createPermission({
+        key: newPermForm.key.trim().toLowerCase(),
+        group: newPermForm.group.trim(),
+        label: newPermForm.label.trim(),
+        description: newPermForm.description.trim()
+      });
+      setShowNewPermModal(false);
+      setNewPermForm({ key: '', group: '', label: '', description: '' });
+      notify('success', `Permission "${created.key}" created in database.`);
+      await loadRolesData();
+    } catch (err) {
+      setNewPermError(err.message || 'Failed to create permission');
+    }
+  };
+
+  const handleDeletePermission = async (perm) => {
+    try {
+      await deletePermission(perm._id);
+      setRoleDraftPerms((prev) => prev.filter((k) => k !== perm.key));
+      notify('success', `Permission "${perm.key}" deleted.`);
+      await loadRolesData();
+    } catch (err) {
+      notify('danger', err.message || 'Failed to delete permission');
     }
   };
 
@@ -712,9 +745,12 @@ export default function AdminSettings() {
                 <Row className="g-3">
                   <Col md={4}>
                     <MainCard title="Roles" isOption={false}>
-                      <div className="mb-3">
+                      <div className="mb-3 d-flex flex-wrap gap-2">
                         <Button size="sm" variant="primary" onClick={() => setShowNewRoleModal(true)}>
                           + New Custom Role
+                        </Button>
+                        <Button size="sm" variant="outline-primary" onClick={() => setShowNewPermModal(true)}>
+                          + New Permission
                         </Button>
                       </div>
                       <div className="d-grid gap-2">
@@ -758,19 +794,30 @@ export default function AdminSettings() {
                                   <Card.Header className="py-2 fw-semibold">{group}</Card.Header>
                                   <Card.Body className="py-2">
                                     {perms.map((p) => (
-                                      <Form.Check
-                                        key={p.key}
-                                        type="checkbox"
-                                        id={`perm-${selectedRole._id}-${p.key}`}
-                                        label={
-                                          <span>
-                                            {p.label} <code className="small text-muted">({p.key})</code>
-                                          </span>
-                                        }
-                                        checked={roleDraftPerms.includes(p.key)}
-                                        onChange={() => togglePerm(p.key)}
-                                        className="mb-2"
-                                      />
+                                      <div key={p.key} className="d-flex justify-content-between align-items-center mb-2">
+                                        <Form.Check
+                                          type="checkbox"
+                                          id={`perm-${selectedRole._id}-${p.key}`}
+                                          label={
+                                            <span>
+                                              {p.label} <code className="small text-muted">({p.key})</code>
+                                            </span>
+                                          }
+                                          checked={roleDraftPerms.includes(p.key)}
+                                          onChange={() => togglePerm(p.key)}
+                                          className="mb-0"
+                                        />
+                                        {!p.isSystem && p._id && (
+                                          <Button
+                                            size="sm"
+                                            variant="link"
+                                            className="text-danger p-0 ms-2"
+                                            onClick={() => handleDeletePermission(p)}
+                                          >
+                                            Delete
+                                          </Button>
+                                        )}
+                                      </div>
                                     ))}
                                   </Card.Body>
                                 </Card>
@@ -994,6 +1041,64 @@ export default function AdminSettings() {
             </Button>
             <Button variant="primary" type="submit" disabled={savingHol}>
               {savingHol ? 'Saving…' : 'Save Holiday'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      {/* NEW PERMISSION MODAL */}
+      <Modal show={showNewPermModal} onHide={() => setShowNewPermModal(false)} centered>
+        <Form onSubmit={handleCreatePermission}>
+          <Modal.Header closeButton>
+            <Modal.Title>Create Permission</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {newPermError && <Alert variant="danger">{newPermError}</Alert>}
+            <Form.Group className="mb-3" controlId="perm-key">
+              <Form.Label>Permission Key (lowercase)</Form.Label>
+              <Form.Control
+                type="text"
+                required
+                placeholder="e.g. reports.view"
+                value={newPermForm.key}
+                onChange={(e) => setNewPermForm({ ...newPermForm, key: e.target.value.toLowerCase() })}
+              />
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="perm-group">
+              <Form.Label>Group</Form.Label>
+              <Form.Control
+                type="text"
+                required
+                placeholder="e.g. Reports"
+                value={newPermForm.group}
+                onChange={(e) => setNewPermForm({ ...newPermForm, group: e.target.value })}
+              />
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="perm-label">
+              <Form.Label>Display Label</Form.Label>
+              <Form.Control
+                type="text"
+                required
+                placeholder="View analytics reports"
+                value={newPermForm.label}
+                onChange={(e) => setNewPermForm({ ...newPermForm, label: e.target.value })}
+              />
+            </Form.Group>
+            <Form.Group controlId="perm-desc">
+              <Form.Label>Description</Form.Label>
+              <Form.Control
+                type="text"
+                value={newPermForm.description}
+                onChange={(e) => setNewPermForm({ ...newPermForm, description: e.target.value })}
+              />
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowNewPermModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit">
+              Create Permission
             </Button>
           </Modal.Footer>
         </Form>

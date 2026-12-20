@@ -8,6 +8,21 @@ export async function getPermissionCatalog() {
   return data.data;
 }
 
+export async function createPermission(payload) {
+  const { data } = await http.post(`${RESOURCE}/permissions`, payload);
+  return data.data;
+}
+
+export async function updatePermission(id, payload) {
+  const { data } = await http.patch(`${RESOURCE}/permissions/${id}`, payload);
+  return data.data;
+}
+
+export async function deletePermission(id) {
+  const { data } = await http.delete(`${RESOURCE}/permissions/${id}`);
+  return data.data;
+}
+
 export async function listRoles() {
   const { data } = await http.get(RESOURCE);
   return data.data;
