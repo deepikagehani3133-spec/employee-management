@@ -55,10 +55,13 @@ const calculateDays = (start, end) => {
 
 export default function LeaveManagement() {
   const { hasPermission } = useContext(AuthContext);
+  const canRequest = hasPermission('leaves.request');
   const canApprove = hasPermission('leaves.approve');
   const canManageBalances = hasPermission('leaves.balance.manage');
+  const canReadEmployees = hasPermission('employees.read');
 
-  const [activeTab, setActiveTab] = useState('my-leaves');
+  const firstTab = canRequest ? 'my-leaves' : canApprove ? 'all-approvals' : 'manage-balances';
+  const [activeTab, setActiveTab] = useState(firstTab);
 
   // Dynamic leave types + employee data states
   const [leaveTypes, setLeaveTypes] = useState([]);
@@ -118,6 +121,10 @@ export default function LeaveManagement() {
   }, [leaveTypes]);
 
   const loadMyData = useCallback(async () => {
+    if (!canRequest) {
+      setLoadingMy(false);
+      return;
+    }
     setLoadingMy(true);
     try {
       const [leavesData, balanceData] = await Promise.all([getMyLeaves(), getMyBalances()]);
@@ -134,7 +141,7 @@ export default function LeaveManagement() {
     } finally {
       setLoadingMy(false);
     }
-  }, []);
+  }, [canRequest]);
 
   const loadAllData = useCallback(async () => {
     if (!canApprove) return;
@@ -172,7 +179,7 @@ export default function LeaveManagement() {
   }, [loadMyData, loadAllData, canApprove]);
 
   useEffect(() => {
-    if (!canManageBalances) return;
+    if (!canManageBalances || !canReadEmployees) return;
     (async () => {
       try {
         const res = await listEmployees({ page: 1, limit: 100 });
@@ -185,7 +192,7 @@ export default function LeaveManagement() {
         setErrorMsg(err.message || 'Failed to load employees');
       }
     })();
-  }, [canManageBalances, selectedEmpId]);
+  }, [canManageBalances, canReadEmployees, selectedEmpId]);
 
   useEffect(() => {
     if (canManageBalances && selectedEmpId) {
@@ -368,13 +375,15 @@ export default function LeaveManagement() {
         )}
 
         <Tab.Container activeKey={activeTab} onSelect={(k) => setActiveTab(k)}>
-          {(canApprove || canManageBalances) && (
+          {(canRequest || canApprove || canManageBalances) && (
             <Nav variant="pills" className="mb-4">
-              <Nav.Item>
-                <Nav.Link eventKey="my-leaves" className="me-2">
-                  My Leaves &amp; Balance
-                </Nav.Link>
-              </Nav.Item>
+              {canRequest && (
+                <Nav.Item>
+                  <Nav.Link eventKey="my-leaves" className="me-2">
+                    My Leaves &amp; Balance
+                  </Nav.Link>
+                </Nav.Item>
+              )}
               {canApprove && (
                 <Nav.Item>
                   <Nav.Link eventKey="all-approvals" className="me-2">
@@ -397,105 +406,107 @@ export default function LeaveManagement() {
 
           <Tab.Content>
             {/* TAB 1: My Leaves & Balance */}
-            <Tab.Pane eventKey="my-leaves">
-              <Row className="mb-4 g-3">
-                {leaveTypes.map((t) => (
-                  <Col md={4} sm={6} key={t.code}>
-                    <Card className="h-100 shadow-sm border-0">
-                      <Card.Body className="d-flex align-items-center justify-content-between p-4">
-                        <div>
-                          <h6 className="text-muted text-uppercase mb-2" style={{ fontSize: '0.8rem', letterSpacing: '1px' }}>
-                            {t.label}{' '}
-                            {!t.isPaid && (
-                              <Badge bg="secondary" className="ms-1">
-                                Unpaid
-                              </Badge>
-                            )}
-                          </h6>
-                          <h2 className="mb-0 text-dark fw-bold">
-                            {balances[t.code] ?? 0} <span className="fs-6 fw-normal text-muted">days left</span>
-                          </h2>
-                        </div>
-                        <Badge
-                          bg={t.color || 'primary'}
-                          className="p-3 fs-5 rounded-circle d-flex align-items-center justify-content-center"
-                          style={{ width: 48, height: 48 }}
-                        >
-                          {t.label.charAt(0)}
-                        </Badge>
-                      </Card.Body>
-                    </Card>
-                  </Col>
-                ))}
-              </Row>
+            {canRequest && (
+              <Tab.Pane eventKey="my-leaves">
+                <Row className="mb-4 g-3">
+                  {leaveTypes.map((t) => (
+                    <Col md={4} sm={6} key={t.code}>
+                      <Card className="h-100 shadow-sm border-0">
+                        <Card.Body className="d-flex align-items-center justify-content-between p-4">
+                          <div>
+                            <h6 className="text-muted text-uppercase mb-2" style={{ fontSize: '0.8rem', letterSpacing: '1px' }}>
+                              {t.label}{' '}
+                              {!t.isPaid && (
+                                <Badge bg="secondary" className="ms-1">
+                                  Unpaid
+                                </Badge>
+                              )}
+                            </h6>
+                            <h2 className="mb-0 text-dark fw-bold">
+                              {balances[t.code] ?? 0} <span className="fs-6 fw-normal text-muted">days left</span>
+                            </h2>
+                          </div>
+                          <Badge
+                            bg={t.color || 'primary'}
+                            className="p-3 fs-5 rounded-circle d-flex align-items-center justify-content-center"
+                            style={{ width: 48, height: 48 }}
+                          >
+                            {t.label.charAt(0)}
+                          </Badge>
+                        </Card.Body>
+                      </Card>
+                    </Col>
+                  ))}
+                </Row>
 
-              <MainCard title="My Leave History" isOption={false}>
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <p className="text-muted mb-0">Review your past and upcoming leave applications.</p>
-                  <Button variant="primary" onClick={() => setShowRequestModal(true)} disabled={leaveTypes.length === 0}>
-                    + Request Leave
-                  </Button>
-                </div>
-
-                {loadingMy ? (
-                  <div className="text-center py-5">
-                    <Spinner animation="border" role="status" aria-label="Loading leaves" />
-                  </div>
-                ) : myLeaves.length === 0 ? (
-                  <div className="text-center py-5">
-                    <p className="text-muted mb-3">You have not requested any leaves yet.</p>
-                    <Button variant="outline-primary" onClick={() => setShowRequestModal(true)} disabled={leaveTypes.length === 0}>
-                      Apply for Leave
+                <MainCard title="My Leave History" isOption={false}>
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <p className="text-muted mb-0">Review your past and upcoming leave applications.</p>
+                    <Button variant="primary" onClick={() => setShowRequestModal(true)} disabled={leaveTypes.length === 0}>
+                      + Request Leave
                     </Button>
                   </div>
-                ) : (
-                  <Table responsive hover className="align-middle">
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>Dates</th>
-                        <th>Days</th>
-                        <th>Reason</th>
-                        <th>Status</th>
-                        <th>Applied On</th>
-                        <th style={{ width: 120 }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {myLeaves.map((leave) => {
-                        const days = calculateDays(leave.startDate, leave.endDate);
-                        const canCancel = ['pending', 'approved'].includes(leave.status);
-                        return (
-                          <tr key={leave._id}>
-                            <td className="fw-semibold">{labelByCode[leave.type] || leave.type}</td>
-                            <td>
-                              {formatDate(leave.startDate)} &rarr; {formatDate(leave.endDate)}
-                            </td>
-                            <td>
-                              {days} day{days > 1 ? 's' : ''}
-                            </td>
-                            <td style={{ maxWidth: 220 }} className="text-truncate" title={leave.reason}>
-                              {leave.reason || '-'}
-                            </td>
-                            <td>{getStatusBadge(leave.status)}</td>
-                            <td>{formatDate(leave.createdAt)}</td>
-                            <td>
-                              {canCancel ? (
-                                <Button variant="outline-danger" size="sm" onClick={() => setPendingCancel(leave)}>
-                                  Cancel
-                                </Button>
-                              ) : (
-                                <span className="text-muted small">-</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </Table>
-                )}
-              </MainCard>
-            </Tab.Pane>
+
+                  {loadingMy ? (
+                    <div className="text-center py-5">
+                      <Spinner animation="border" role="status" aria-label="Loading leaves" />
+                    </div>
+                  ) : myLeaves.length === 0 ? (
+                    <div className="text-center py-5">
+                      <p className="text-muted mb-3">You have not requested any leaves yet.</p>
+                      <Button variant="outline-primary" onClick={() => setShowRequestModal(true)} disabled={leaveTypes.length === 0}>
+                        Apply for Leave
+                      </Button>
+                    </div>
+                  ) : (
+                    <Table responsive hover className="align-middle">
+                      <thead>
+                        <tr>
+                          <th>Type</th>
+                          <th>Dates</th>
+                          <th>Days</th>
+                          <th>Reason</th>
+                          <th>Status</th>
+                          <th>Applied On</th>
+                          <th style={{ width: 120 }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {myLeaves.map((leave) => {
+                          const days = calculateDays(leave.startDate, leave.endDate);
+                          const canCancel = ['pending', 'approved'].includes(leave.status);
+                          return (
+                            <tr key={leave._id}>
+                              <td className="fw-semibold">{labelByCode[leave.type] || leave.type}</td>
+                              <td>
+                                {formatDate(leave.startDate)} &rarr; {formatDate(leave.endDate)}
+                              </td>
+                              <td>
+                                {days} day{days > 1 ? 's' : ''}
+                              </td>
+                              <td style={{ maxWidth: 220 }} className="text-truncate" title={leave.reason}>
+                                {leave.reason || '-'}
+                              </td>
+                              <td>{getStatusBadge(leave.status)}</td>
+                              <td>{formatDate(leave.createdAt)}</td>
+                              <td>
+                                {canCancel ? (
+                                  <Button variant="outline-danger" size="sm" onClick={() => setPendingCancel(leave)}>
+                                    Cancel
+                                  </Button>
+                                ) : (
+                                  <span className="text-muted small">-</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </Table>
+                  )}
+                </MainCard>
+              </Tab.Pane>
+            )}
 
             {/* TAB 2: Leave Approvals */}
             {canApprove && (

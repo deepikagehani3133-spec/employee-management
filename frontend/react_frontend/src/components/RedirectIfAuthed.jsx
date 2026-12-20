@@ -15,7 +15,7 @@ function RedirectIfAuthed() {
   // dashboard flash before being sent back to /login.
   if (loading) return null;
   if (token) {
-    const dest = location.state?.from?.pathname || '/dashboard/sales';
+    const dest = location.state?.from?.pathname || '/dashboard';
     return <Navigate to={dest} replace />;
   }
   return <Outlet />;

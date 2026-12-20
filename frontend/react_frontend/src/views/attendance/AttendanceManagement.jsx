@@ -98,12 +98,26 @@ const getVerifyBadge = (status) => {
 
 export default function AttendanceManagement() {
   const { user, hasPermission } = useContext(AuthContext);
+  const canSelfAtt = hasPermission('attendance.self');
+  const canSelfOt = hasPermission('overtime.self');
+  const canSelfPayroll = hasPermission('payroll.self');
+  const canMyExtras = canSelfOt || canSelfPayroll;
   const canVerify = hasPermission('attendance.verify', 'attendance.manage');
   const canApproveOt = hasPermission('overtime.approve');
   const canPayroll = hasPermission('payroll.manage', 'payroll.finalize', 'payroll.export');
-  const isHrOrAdmin = canVerify || canApproveOt || canPayroll;
+  const canReadEmployees = hasPermission('employees.read');
 
-  const [activeTab, setActiveTab] = useState('my-attendance');
+  const firstTab = canSelfAtt
+    ? 'my-attendance'
+    : canMyExtras
+      ? 'my-ot-payslips'
+      : canVerify
+        ? 'hr-verify'
+        : canApproveOt
+          ? 'hr-ot'
+          : 'hr-payroll';
+
+  const [activeTab, setActiveTab] = useState(firstTab);
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
 
   const [notice, setNotice] = useState(null); // { variant, message }
@@ -159,6 +173,10 @@ export default function AttendanceManagement() {
   const [reviewError, setReviewError] = useState(null);
 
   const loadMyData = useCallback(async () => {
+    if (!canSelfAtt) {
+      setLoadingMy(false);
+      return;
+    }
     setLoadingMy(true);
     try {
       const data = await getMyAttendance(selectedMonth);
@@ -168,12 +186,19 @@ export default function AttendanceManagement() {
     } finally {
       setLoadingMy(false);
     }
-  }, [selectedMonth, notify]);
+  }, [canSelfAtt, selectedMonth, notify]);
 
   const loadMyExtras = useCallback(async () => {
+    if (!canMyExtras) {
+      setLoadingMyExtras(false);
+      return;
+    }
     setLoadingMyExtras(true);
     try {
-      const [otData, payslips] = await Promise.all([getMyOvertime(selectedMonth), getMyPayslips()]);
+      const [otData, payslips] = await Promise.all([
+        canSelfOt ? getMyOvertime(selectedMonth) : Promise.resolve({ records: [], summary: {} }),
+        canSelfPayroll ? getMyPayslips() : Promise.resolve([])
+      ]);
       setMyOt(otData || { records: [], summary: {} });
       setMyPayslips(payslips || []);
     } catch (err) {
@@ -181,7 +206,7 @@ export default function AttendanceManagement() {
     } finally {
       setLoadingMyExtras(false);
     }
-  }, [selectedMonth, notify]);
+  }, [canMyExtras, canSelfOt, canSelfPayroll, selectedMonth, notify]);
 
   const loadHrAttendance = useCallback(async () => {
     if (!canVerify) return;
@@ -220,14 +245,12 @@ export default function AttendanceManagement() {
   }, [loadMyData, loadMyExtras]);
 
   useEffect(() => {
-    if (isHrOrAdmin) {
-      loadHrAttendance();
-      loadHrOvertime();
-    }
-  }, [isHrOrAdmin, loadHrAttendance, loadHrOvertime]);
+    if (canVerify) loadHrAttendance();
+    if (canApproveOt) loadHrOvertime();
+  }, [canVerify, canApproveOt, loadHrAttendance, loadHrOvertime]);
 
   useEffect(() => {
-    if (!isHrOrAdmin) return;
+    if (!canVerify || !canReadEmployees) return;
     (async () => {
       try {
         const res = await listEmployees({ page: 1, limit: 100 });
@@ -236,7 +259,7 @@ export default function AttendanceManagement() {
         // non-fatal
       }
     })();
-  }, [isHrOrAdmin]);
+  }, [canVerify, canReadEmployees]);
 
   const todayRecord = useMemo(() => {
     const today = todayDateKey();
@@ -253,7 +276,7 @@ export default function AttendanceManagement() {
       setPunchNotes('');
       notify('success', 'Checked in successfully.');
       await loadMyData();
-      if (isHrOrAdmin) await loadHrAttendance();
+      if (canVerify) await loadHrAttendance();
     } catch (err) {
       notify('danger', err.message || 'Check-in failed');
     } finally {
@@ -268,7 +291,7 @@ export default function AttendanceManagement() {
       setPunchNotes('');
       notify('success', 'Checked out successfully.');
       await loadMyData();
-      if (isHrOrAdmin) await loadHrAttendance();
+      if (canVerify) await loadHrAttendance();
     } catch (err) {
       notify('danger', err.message || 'Check-out failed');
     } finally {
@@ -299,7 +322,7 @@ export default function AttendanceManagement() {
       setCorrTarget(null);
       notify('success', 'Correction request submitted for HR review.');
       await loadMyData();
-      if (isHrOrAdmin) await loadHrAttendance();
+      if (canVerify) await loadHrAttendance();
     } catch (err) {
       setCorrError(err.message || 'Failed to submit correction request');
     } finally {
@@ -422,16 +445,20 @@ export default function AttendanceManagement() {
 
         <Tab.Container activeKey={activeTab} onSelect={(k) => setActiveTab(k)}>
           <Nav variant="pills" className="mb-4">
-            <Nav.Item>
-              <Nav.Link eventKey="my-attendance" className="me-2">
-                My Attendance
-              </Nav.Link>
-            </Nav.Item>
-            <Nav.Item>
-              <Nav.Link eventKey="my-ot-payslips" className="me-2">
-                My OT &amp; Payslips
-              </Nav.Link>
-            </Nav.Item>
+            {canSelfAtt && (
+              <Nav.Item>
+                <Nav.Link eventKey="my-attendance" className="me-2">
+                  My Attendance
+                </Nav.Link>
+              </Nav.Item>
+            )}
+            {canMyExtras && (
+              <Nav.Item>
+                <Nav.Link eventKey="my-ot-payslips" className="me-2">
+                  My OT &amp; Payslips
+                </Nav.Link>
+              </Nav.Item>
+            )}
             {canVerify && (
               <Nav.Item>
                 <Nav.Link eventKey="hr-verify" className="me-2">
@@ -465,276 +492,280 @@ export default function AttendanceManagement() {
 
           <Tab.Content>
             {/* TAB 1: My Attendance */}
-            <Tab.Pane eventKey="my-attendance">
-              <Card className="border-0 shadow-sm mb-4">
-                <Card.Body className="d-flex flex-wrap justify-content-between align-items-center gap-3 p-4">
-                  <div>
-                    <h5 className="mb-1">Today ({todayDateKey()})</h5>
-                    {todayRecord ? (
-                      <div className="text-muted">
-                        Check-In: <strong>{formatTime(todayRecord.checkIn)}</strong> &nbsp;|&nbsp; Check-Out:{' '}
-                        <strong>{formatTime(todayRecord.checkOut)}</strong> &nbsp;|&nbsp; Status: {getStatusBadge(todayRecord.status)}
-                      </div>
-                    ) : (
-                      <div className="text-muted">You have not marked attendance today.</div>
-                    )}
-                  </div>
-                  <div className="d-flex flex-wrap align-items-center gap-2">
-                    <Form.Control
-                      type="text"
-                      size="sm"
-                      placeholder="Optional note..."
-                      value={punchNotes}
-                      onChange={(e) => setPunchNotes(e.target.value)}
-                      style={{ width: 200 }}
-                    />
-                    <Button
-                      variant="primary"
-                      onClick={handleCheckIn}
-                      disabled={punching || !myData?.employee || Boolean(todayRecord?.checkIn) || todayRecord?.status === 'on-leave'}
-                    >
-                      {punching ? 'Working…' : 'Check In'}
-                    </Button>
-                    <Button
-                      variant="outline-success"
-                      onClick={handleCheckOut}
-                      disabled={punching || !todayRecord?.checkIn || Boolean(todayRecord?.checkOut) || todayRecord?.isLocked}
-                    >
-                      Check Out
-                    </Button>
-                  </div>
-                </Card.Body>
-              </Card>
+            {canSelfAtt && (
+              <Tab.Pane eventKey="my-attendance">
+                <Card className="border-0 shadow-sm mb-4">
+                  <Card.Body className="d-flex flex-wrap justify-content-between align-items-center gap-3 p-4">
+                    <div>
+                      <h5 className="mb-1">Today ({todayDateKey()})</h5>
+                      {todayRecord ? (
+                        <div className="text-muted">
+                          Check-In: <strong>{formatTime(todayRecord.checkIn)}</strong> &nbsp;|&nbsp; Check-Out:{' '}
+                          <strong>{formatTime(todayRecord.checkOut)}</strong> &nbsp;|&nbsp; Status: {getStatusBadge(todayRecord.status)}
+                        </div>
+                      ) : (
+                        <div className="text-muted">You have not marked attendance today.</div>
+                      )}
+                    </div>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <Form.Control
+                        type="text"
+                        size="sm"
+                        placeholder="Optional note..."
+                        value={punchNotes}
+                        onChange={(e) => setPunchNotes(e.target.value)}
+                        style={{ width: 200 }}
+                      />
+                      <Button
+                        variant="primary"
+                        onClick={handleCheckIn}
+                        disabled={punching || !myData?.employee || Boolean(todayRecord?.checkIn) || todayRecord?.status === 'on-leave'}
+                      >
+                        {punching ? 'Working…' : 'Check In'}
+                      </Button>
+                      <Button
+                        variant="outline-success"
+                        onClick={handleCheckOut}
+                        disabled={punching || !todayRecord?.checkIn || Boolean(todayRecord?.checkOut) || todayRecord?.isLocked}
+                      >
+                        Check Out
+                      </Button>
+                    </div>
+                  </Card.Body>
+                </Card>
 
-              <Row className="g-3 mb-4">
-                <Col md={2} sm={4} xs={6}>
-                  <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="p-3">
-                      <small className="text-muted">Present</small>
-                      <h4 className="mb-0 mt-1">{summary.presentDays ?? 0}</h4>
-                    </Card.Body>
-                  </Card>
-                </Col>
-                <Col md={2} sm={4} xs={6}>
-                  <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="p-3">
-                      <small className="text-muted">Half-Day</small>
-                      <h4 className="mb-0 mt-1">{summary.halfDays ?? 0}</h4>
-                    </Card.Body>
-                  </Card>
-                </Col>
-                <Col md={2} sm={4} xs={6}>
-                  <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="p-3">
-                      <small className="text-muted">On Leave</small>
-                      <h4 className="mb-0 mt-1 text-info">{summary.leaveDays ?? 0}</h4>
-                    </Card.Body>
-                  </Card>
-                </Col>
-                <Col md={3} sm={6} xs={6}>
-                  <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="p-3">
-                      <small className="text-muted">Regular Hours</small>
-                      <h4 className="mb-0 mt-1">{formatMinutes(summary.totalRegularMinutes)}</h4>
-                    </Card.Body>
-                  </Card>
-                </Col>
-                <Col md={3} sm={6} xs={12}>
-                  <Card className="border-0 shadow-sm h-100">
-                    <Card.Body className="p-3">
-                      <small className="text-muted">Overtime Hours</small>
-                      <h4 className="mb-0 mt-1 text-primary">{formatMinutes(summary.totalOvertimeMinutes)}</h4>
-                    </Card.Body>
-                  </Card>
-                </Col>
-              </Row>
+                <Row className="g-3 mb-4">
+                  <Col md={2} sm={4} xs={6}>
+                    <Card className="border-0 shadow-sm h-100">
+                      <Card.Body className="p-3">
+                        <small className="text-muted">Present</small>
+                        <h4 className="mb-0 mt-1">{summary.presentDays ?? 0}</h4>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                  <Col md={2} sm={4} xs={6}>
+                    <Card className="border-0 shadow-sm h-100">
+                      <Card.Body className="p-3">
+                        <small className="text-muted">Half-Day</small>
+                        <h4 className="mb-0 mt-1">{summary.halfDays ?? 0}</h4>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                  <Col md={2} sm={4} xs={6}>
+                    <Card className="border-0 shadow-sm h-100">
+                      <Card.Body className="p-3">
+                        <small className="text-muted">On Leave</small>
+                        <h4 className="mb-0 mt-1 text-info">{summary.leaveDays ?? 0}</h4>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                  <Col md={3} sm={6} xs={6}>
+                    <Card className="border-0 shadow-sm h-100">
+                      <Card.Body className="p-3">
+                        <small className="text-muted">Regular Hours</small>
+                        <h4 className="mb-0 mt-1">{formatMinutes(summary.totalRegularMinutes)}</h4>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                  <Col md={3} sm={6} xs={12}>
+                    <Card className="border-0 shadow-sm h-100">
+                      <Card.Body className="p-3">
+                        <small className="text-muted">Overtime Hours</small>
+                        <h4 className="mb-0 mt-1 text-primary">{formatMinutes(summary.totalOvertimeMinutes)}</h4>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                </Row>
 
-              <MainCard title={`Attendance Log — ${selectedMonth}`} isOption={false}>
-                {loadingMy ? (
-                  <div className="text-center py-5">
-                    <Spinner animation="border" role="status" aria-label="Loading attendance" />
-                  </div>
-                ) : !myData?.employee ? (
-                  <Alert variant="info" className="mb-0">
-                    No employee profile is linked to your account email ({user?.email}). Ask HR to create an employee profile with the same
-                    email.
-                  </Alert>
-                ) : myData.records.length === 0 ? (
-                  <p className="text-muted text-center py-4 mb-0">No attendance or leave records for {selectedMonth}.</p>
-                ) : (
-                  <Table responsive hover className="align-middle">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Check-In</th>
-                        <th>Check-Out</th>
-                        <th>Regular</th>
-                        <th>OT</th>
-                        <th>Status</th>
-                        <th>Verification</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {myData.records.map((rec) => (
-                        <tr key={rec._id || `${rec.date}-${rec.source}`}>
-                          <td>
-                            <div className="fw-semibold">{rec.date}</div>
-                            {rec.isHoliday && (
-                              <Badge bg="dark" className="me-1">
-                                Holiday
-                              </Badge>
-                            )}
-                            {rec.isWeekend && <Badge bg="secondary">Weekend</Badge>}
-                            {rec.isLocked && (
-                              <Badge bg="dark" className="ms-1">
-                                Locked
-                              </Badge>
-                            )}
-                          </td>
-                          <td>{formatTime(rec.checkIn)}</td>
-                          <td>{formatTime(rec.checkOut)}</td>
-                          <td>{formatMinutes(rec.regularMinutes)}</td>
-                          <td>{formatMinutes(rec.overtimeMinutes)}</td>
-                          <td>
-                            {getStatusBadge(rec.status)}
-                            {rec.leaveType && <small className="d-block text-muted text-capitalize">{rec.leaveType}</small>}
-                            {rec.holidayName && <small className="d-block text-muted">{rec.holidayName}</small>}
-                          </td>
-                          <td>
-                            {rec.isVirtual ? <Badge bg="info">Auto-Synced</Badge> : getVerifyBadge(rec.verificationStatus)}
-                            {rec.correctionRequest?.status && (
-                              <small className="d-block text-muted">Correction: {rec.correctionRequest.status}</small>
-                            )}
-                          </td>
-                          <td>
-                            {!rec.isVirtual && !rec.isLocked ? (
-                              <Button size="sm" variant="outline-secondary" onClick={() => openCorrectionModal(rec)}>
-                                Request Correction
-                              </Button>
-                            ) : (
-                              <span className="text-muted small">-</span>
-                            )}
-                          </td>
+                <MainCard title={`Attendance Log — ${selectedMonth}`} isOption={false}>
+                  {loadingMy ? (
+                    <div className="text-center py-5">
+                      <Spinner animation="border" role="status" aria-label="Loading attendance" />
+                    </div>
+                  ) : !myData?.employee ? (
+                    <Alert variant="info" className="mb-0">
+                      No employee profile is linked to your account email ({user?.email}). Ask HR to create an employee profile with the
+                      same email.
+                    </Alert>
+                  ) : myData.records.length === 0 ? (
+                    <p className="text-muted text-center py-4 mb-0">No attendance or leave records for {selectedMonth}.</p>
+                  ) : (
+                    <Table responsive hover className="align-middle">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Check-In</th>
+                          <th>Check-Out</th>
+                          <th>Regular</th>
+                          <th>OT</th>
+                          <th>Status</th>
+                          <th>Verification</th>
+                          <th>Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                )}
-              </MainCard>
-            </Tab.Pane>
+                      </thead>
+                      <tbody>
+                        {myData.records.map((rec) => (
+                          <tr key={rec._id || `${rec.date}-${rec.source}`}>
+                            <td>
+                              <div className="fw-semibold">{rec.date}</div>
+                              {rec.isHoliday && (
+                                <Badge bg="dark" className="me-1">
+                                  Holiday
+                                </Badge>
+                              )}
+                              {rec.isWeekend && <Badge bg="secondary">Weekend</Badge>}
+                              {rec.isLocked && (
+                                <Badge bg="dark" className="ms-1">
+                                  Locked
+                                </Badge>
+                              )}
+                            </td>
+                            <td>{formatTime(rec.checkIn)}</td>
+                            <td>{formatTime(rec.checkOut)}</td>
+                            <td>{formatMinutes(rec.regularMinutes)}</td>
+                            <td>{formatMinutes(rec.overtimeMinutes)}</td>
+                            <td>
+                              {getStatusBadge(rec.status)}
+                              {rec.leaveType && <small className="d-block text-muted text-capitalize">{rec.leaveType}</small>}
+                              {rec.holidayName && <small className="d-block text-muted">{rec.holidayName}</small>}
+                            </td>
+                            <td>
+                              {rec.isVirtual ? <Badge bg="info">Auto-Synced</Badge> : getVerifyBadge(rec.verificationStatus)}
+                              {rec.correctionRequest?.status && (
+                                <small className="d-block text-muted">Correction: {rec.correctionRequest.status}</small>
+                              )}
+                            </td>
+                            <td>
+                              {!rec.isVirtual && !rec.isLocked ? (
+                                <Button size="sm" variant="outline-secondary" onClick={() => openCorrectionModal(rec)}>
+                                  Request Correction
+                                </Button>
+                              ) : (
+                                <span className="text-muted small">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </MainCard>
+              </Tab.Pane>
+            )}
 
             {/* TAB 2: My OT & Payslips */}
-            <Tab.Pane eventKey="my-ot-payslips">
-              <MainCard title={`My Overtime — ${selectedMonth}`} isOption={false}>
-                {loadingMyExtras ? (
-                  <div className="text-center py-4">
-                    <Spinner animation="border" role="status" />
-                  </div>
-                ) : (
-                  <>
-                    <Row className="g-3 mb-3">
-                      <Col sm={4}>
-                        <Card className="border-0 bg-light">
-                          <Card.Body className="p-3">
-                            <small className="text-muted">Pending OT Hrs</small>
-                            <h5 className="mb-0 mt-1">{myOt.summary?.pendingHours ?? 0}</h5>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col sm={4}>
-                        <Card className="border-0 bg-success bg-opacity-10">
-                          <Card.Body className="p-3">
-                            <small className="text-success fw-semibold">Approved OT Hrs</small>
-                            <h5 className="mb-0 mt-1 text-success">{myOt.summary?.approvedHours ?? 0}</h5>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col sm={4}>
-                        <Card className="border-0 bg-light">
-                          <Card.Body className="p-3">
-                            <small className="text-muted">Rejected OT Hrs</small>
-                            <h5 className="mb-0 mt-1">{myOt.summary?.rejectedHours ?? 0}</h5>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                    </Row>
-                    {myOt.records.length === 0 ? (
-                      <p className="text-muted mb-0">No overtime records for {selectedMonth}.</p>
-                    ) : (
-                      <Table responsive hover className="align-middle mb-0">
-                        <thead>
-                          <tr>
-                            <th>Date</th>
-                            <th>Type</th>
-                            <th>OT Hours</th>
-                            <th>Multiplier</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {myOt.records.map((ot) => (
-                            <tr key={ot._id}>
-                              <td>{ot.date}</td>
-                              <td>{ot.isHoliday ? 'Holiday' : ot.isWeekend ? 'Weekend' : 'Weekday'}</td>
-                              <td>{ot.overtimeHours} hrs</td>
-                              <td>{ot.rateMultiplier}x</td>
-                              <td>
-                                <Badge
-                                  bg={ot.status === 'approved' ? 'success' : ot.status === 'rejected' ? 'danger' : 'warning'}
-                                  text={ot.status === 'pending' ? 'dark' : undefined}
-                                >
-                                  {ot.status}
-                                </Badge>
-                              </td>
+            {canMyExtras && (
+              <Tab.Pane eventKey="my-ot-payslips">
+                <MainCard title={`My Overtime — ${selectedMonth}`} isOption={false}>
+                  {loadingMyExtras ? (
+                    <div className="text-center py-4">
+                      <Spinner animation="border" role="status" />
+                    </div>
+                  ) : (
+                    <>
+                      <Row className="g-3 mb-3">
+                        <Col sm={4}>
+                          <Card className="border-0 bg-light">
+                            <Card.Body className="p-3">
+                              <small className="text-muted">Pending OT Hrs</small>
+                              <h5 className="mb-0 mt-1">{myOt.summary?.pendingHours ?? 0}</h5>
+                            </Card.Body>
+                          </Card>
+                        </Col>
+                        <Col sm={4}>
+                          <Card className="border-0 bg-success bg-opacity-10">
+                            <Card.Body className="p-3">
+                              <small className="text-success fw-semibold">Approved OT Hrs</small>
+                              <h5 className="mb-0 mt-1 text-success">{myOt.summary?.approvedHours ?? 0}</h5>
+                            </Card.Body>
+                          </Card>
+                        </Col>
+                        <Col sm={4}>
+                          <Card className="border-0 bg-light">
+                            <Card.Body className="p-3">
+                              <small className="text-muted">Rejected OT Hrs</small>
+                              <h5 className="mb-0 mt-1">{myOt.summary?.rejectedHours ?? 0}</h5>
+                            </Card.Body>
+                          </Card>
+                        </Col>
+                      </Row>
+                      {myOt.records.length === 0 ? (
+                        <p className="text-muted mb-0">No overtime records for {selectedMonth}.</p>
+                      ) : (
+                        <Table responsive hover className="align-middle mb-0">
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Type</th>
+                              <th>OT Hours</th>
+                              <th>Multiplier</th>
+                              <th>Status</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </Table>
-                    )}
-                  </>
-                )}
-              </MainCard>
+                          </thead>
+                          <tbody>
+                            {myOt.records.map((ot) => (
+                              <tr key={ot._id}>
+                                <td>{ot.date}</td>
+                                <td>{ot.isHoliday ? 'Holiday' : ot.isWeekend ? 'Weekend' : 'Weekday'}</td>
+                                <td>{ot.overtimeHours} hrs</td>
+                                <td>{ot.rateMultiplier}x</td>
+                                <td>
+                                  <Badge
+                                    bg={ot.status === 'approved' ? 'success' : ot.status === 'rejected' ? 'danger' : 'warning'}
+                                    text={ot.status === 'pending' ? 'dark' : undefined}
+                                  >
+                                    {ot.status}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </Table>
+                      )}
+                    </>
+                  )}
+                </MainCard>
 
-              <MainCard title="My Finalized Payslips" isOption={false}>
-                {myPayslips.length === 0 ? (
-                  <p className="text-muted mb-0">No finalized payslips available yet.</p>
-                ) : (
-                  <Table responsive hover className="align-middle mb-0">
-                    <thead>
-                      <tr>
-                        <th>Month</th>
-                        <th>Payable Days</th>
-                        <th>Regular Hrs</th>
-                        <th>OT Hrs</th>
-                        <th>Base Pay</th>
-                        <th>OT Pay</th>
-                        <th>Bonus</th>
-                        <th>Deductions</th>
-                        <th>Net Pay</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {myPayslips.map((slip) => (
-                        <tr key={slip._id}>
-                          <td className="fw-semibold">{slip.month}</td>
-                          <td>
-                            {slip.payableDays} / {slip.workingDaysInMonth}
-                          </td>
-                          <td>{slip.regularHours}</td>
-                          <td>{slip.weekdayOtHours + slip.weekendOtHours}</td>
-                          <td>{formatMoney(slip.basePay, slip.currency)}</td>
-                          <td>{formatMoney(slip.otPay, slip.currency)}</td>
-                          <td>{formatMoney(slip.bonus, slip.currency)}</td>
-                          <td>{formatMoney(slip.deductions, slip.currency)}</td>
-                          <td className="fw-bold text-success">{formatMoney(slip.netPay, slip.currency)}</td>
+                <MainCard title="My Finalized Payslips" isOption={false}>
+                  {myPayslips.length === 0 ? (
+                    <p className="text-muted mb-0">No finalized payslips available yet.</p>
+                  ) : (
+                    <Table responsive hover className="align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>Month</th>
+                          <th>Payable Days</th>
+                          <th>Regular Hrs</th>
+                          <th>OT Hrs</th>
+                          <th>Base Pay</th>
+                          <th>OT Pay</th>
+                          <th>Bonus</th>
+                          <th>Deductions</th>
+                          <th>Net Pay</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                )}
-              </MainCard>
-            </Tab.Pane>
+                      </thead>
+                      <tbody>
+                        {myPayslips.map((slip) => (
+                          <tr key={slip._id}>
+                            <td className="fw-semibold">{slip.month}</td>
+                            <td>
+                              {slip.payableDays} / {slip.workingDaysInMonth}
+                            </td>
+                            <td>{slip.regularHours}</td>
+                            <td>{slip.weekdayOtHours + slip.weekendOtHours}</td>
+                            <td>{formatMoney(slip.basePay, slip.currency)}</td>
+                            <td>{formatMoney(slip.otPay, slip.currency)}</td>
+                            <td>{formatMoney(slip.bonus, slip.currency)}</td>
+                            <td>{formatMoney(slip.deductions, slip.currency)}</td>
+                            <td className="fw-bold text-success">{formatMoney(slip.netPay, slip.currency)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </MainCard>
+              </Tab.Pane>
+            )}
 
             {/* TAB 3: HR Verify Attendance */}
             {canVerify && (

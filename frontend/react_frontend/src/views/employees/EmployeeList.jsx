@@ -3,11 +3,12 @@
 // successful delete, if the current page would become empty we step back
 // one page so the user doesn't see a flash of "no rows" before the next
 // page loads.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Alert, Button, Col, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import MainCard from 'components/Card/MainCard';
+import { AuthContext } from 'contexts/AuthContext';
 import { listEmployees, deleteEmployee } from 'api/employees';
 
 const DEFAULT_LIMIT = 20;
@@ -15,6 +16,10 @@ const DEFAULT_LIMIT = 20;
 // ==============================|| EMPLOYEES LIST ||============================== //
 
 export default function EmployeeList() {
+  const { hasPermission } = useContext(AuthContext);
+  const canWrite = hasPermission('employees.write');
+  const canDelete = hasPermission('employees.delete');
+
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -86,9 +91,11 @@ export default function EmployeeList() {
         <MainCard title="Employees" isOption={false}>
           <div className="d-flex justify-content-between align-items-center mb-3">
             <p className="text-muted mb-0">All employees in the system.</p>
-            <Button as={Link} to="/employees/new" variant="primary">
-              + Add employee
-            </Button>
+            {canWrite && (
+              <Button as={Link} to="/employees/new" variant="primary">
+                + Add employee
+              </Button>
+            )}
           </div>
 
           {error && <Alert variant="danger">{error.message || 'Failed to load employees'}</Alert>}
@@ -100,9 +107,11 @@ export default function EmployeeList() {
           ) : total === 0 ? (
             <div className="text-center py-5">
               <p className="mb-2 text-muted">No employees yet.</p>
-              <Button as={Link} to="/employees/new" variant="outline-primary">
-                Add the first one
-              </Button>
+              {canWrite && (
+                <Button as={Link} to="/employees/new" variant="outline-primary">
+                  Add the first one
+                </Button>
+              )}
             </div>
           ) : (
             <>
@@ -112,7 +121,7 @@ export default function EmployeeList() {
                     <th>Name</th>
                     <th>Email</th>
                     <th>Position</th>
-                    <th style={{ width: 160 }}>Actions</th>
+                    {(canWrite || canDelete) && <th style={{ width: 160 }}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -121,14 +130,20 @@ export default function EmployeeList() {
                       <td>{emp.name}</td>
                       <td>{emp.email}</td>
                       <td>{emp.position}</td>
-                      <td>
-                        <Button as={Link} to={`/employees/${emp._id}/edit`} size="sm" variant="outline-secondary" className="me-2">
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="outline-danger" onClick={() => setPendingDelete(emp)}>
-                          Delete
-                        </Button>
-                      </td>
+                      {(canWrite || canDelete) && (
+                        <td>
+                          {canWrite && (
+                            <Button as={Link} to={`/employees/${emp._id}/edit`} size="sm" variant="outline-secondary" className="me-2">
+                              Edit
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button size="sm" variant="outline-danger" onClick={() => setPendingDelete(emp)}>
+                              Delete
+                            </Button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

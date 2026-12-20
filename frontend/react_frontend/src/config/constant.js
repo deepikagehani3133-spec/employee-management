@@ -1,8 +1,8 @@
-// imports from project
-export const BASE_TITLE = ' | DashboardKit React Bootstrap 5 Admin Template';
-
-// -----------------------|| Application default Configuration ||-----------------------//
+// Application constants & branding defaults
+export const APP_NAME = 'WorkForce HR';
+export const APP_TAGLINE = 'Employee Management Portal';
+export const BASE_TITLE = ` | ${APP_NAME}`;
 
 export const CONFIG = {
-  collapseMenu: false // true for mini-menu
+  collapseMenu: false
 };

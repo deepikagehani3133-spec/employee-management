@@ -1,15 +1,10 @@
 import { useContext } from 'react';
-
-// third party
 import { Link } from 'react-router-dom';
 import FeatherIcon from 'feather-icons-react';
 
-// project imports
+import BrandLogo from 'components/BrandLogo';
 import { ConfigContext } from 'contexts/ConfigContext';
 import * as actionType from 'store/actions';
-
-// assets
-import logo from 'assets/images/logo.svg';
 
 // -----------------------|| MOBILE HEADER ||-----------------------//
 
@@ -29,7 +24,9 @@ export default function MobileHeader() {
   return (
     <div className="pc-mob-header pc-header">
       <div className="pcm-logo">
-        <img src={logo} alt="" className="logo logo-lg" />
+        <Link to="/dashboard" className="text-decoration-none">
+          <BrandLogo variant="light" size={30} />
+        </Link>
       </div>
       <div className="pcm-toolbar">
         <Link to="#" className="pc-head-link" id="mobile-collapse" onClick={navToggleHandler}>

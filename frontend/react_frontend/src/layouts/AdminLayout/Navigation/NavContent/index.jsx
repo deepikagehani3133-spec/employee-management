@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 // react-bootstrap
@@ -7,22 +7,41 @@ import { ListGroup } from 'react-bootstrap';
 
 // project imports
 import NavGroup from './NavGroup';
+import BrandLogo from 'components/BrandLogo';
 import { ConfigContext } from 'contexts/ConfigContext';
 import { AuthContext } from 'contexts/AuthContext';
+import { getSystemSettings } from 'api/settings';
+import { APP_NAME } from 'config/constant';
 
 // third party
 import SimpleBar from 'simplebar-react';
-
-// assets
-import logo from 'assets/images/logo.svg';
 
 // -----------------------|| NAV CONTENT ||-----------------------//
 
 export default function NavContent({ navigation, activeNav }) {
   const configContext = useContext(ConfigContext);
-  const { hasPermission } = useContext(AuthContext);
+  const { hasPermission, token } = useContext(AuthContext);
+  const [companyName, setCompanyName] = useState(APP_NAME);
 
   const { collapseLayout } = configContext.state;
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const s = await getSystemSettings();
+        if (!cancelled && s?.companyName) {
+          setCompanyName(s.companyName);
+        }
+      } catch {
+        // fallback to APP_NAME
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const filterByPermission = (items = []) =>
     items
@@ -70,25 +89,16 @@ export default function NavContent({ navigation, activeNav }) {
     );
   }
 
-  const mHeader = (
-    <div className="m-header">
-      <Link to="/dashboard/sales" className="b-brand">
-        <img src={logo} alt="" className="logo logo-lg" />
-      </Link>
-    </div>
-  );
-
-  let mainContent;
-
-  mainContent = (
+  return (
     <>
-      {mHeader}
-
+      <div className="m-header">
+        <Link to="/dashboard" className="b-brand text-decoration-none">
+          <BrandLogo name={companyName} variant="light" size={32} />
+        </Link>
+      </div>
       <div className="navbar-content next-scroll">{navContentNode}</div>
     </>
   );
-
-  return <>{mainContent}</>;
 }
 
 NavContent.propTypes = { navigation: PropTypes.any, activeNav: PropTypes.any };

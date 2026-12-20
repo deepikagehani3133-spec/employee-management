@@ -1,30 +1,18 @@
-// Login view. Submits to POST /api/auth/login via the AuthContext helper.
-// On success navigates to `state.from` (set by RequireAuth when it bounced
-// the user here) or to the dashboard. On failure surfaces the backend's
-// error message in an Alert — this includes the RATE_LIMITED case after
-// five wrong passwords.
+// Login view. Submits to POST /api/auth/login via AuthContext.
 import { useContext, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
-// react-bootstrap
 import { Alert, Button, Card, Col, Form, InputGroup, Row } from 'react-bootstrap';
-
-// third party
 import FeatherIcon from 'feather-icons-react';
 
-// project imports
+import BrandLogo from 'components/BrandLogo';
 import { AuthContext } from 'contexts/AuthContext';
 
-// assets
-import logoDark from 'assets/images/logo-dark.svg';
-
-// -----------------------|| SIGNIN 1 ||-----------------------//
-
-export default function SignIn1() {
+export default function SignIn() {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
-  const fromPath = location.state?.from?.pathname || '/dashboard/sales';
+  const fromPath = location.state?.from?.pathname || '/dashboard';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,33 +36,36 @@ export default function SignIn1() {
   return (
     <div className="auth-wrapper">
       <div className="auth-content text-center">
-        <Card className="borderless">
+        <Card className="borderless shadow-sm">
           <Row className="align-items-center text-center">
             <Col>
-              <Card.Body className="card-body">
-                <img src={logoDark} alt="" className="img-fluid mb-4" />
-                <h4 className="mb-3 f-w-400">Signin</h4>
+              <Card.Body className="card-body p-4 p-sm-5">
+                <div className="d-flex justify-content-center mb-4">
+                  <BrandLogo variant="dark" showTagline size={40} />
+                </div>
+                <h4 className="mb-1 fw-semibold">Welcome back</h4>
+                <p className="text-muted small mb-4">Sign in to manage employees, leaves, attendance, and payroll.</p>
                 {error && (
-                  <Alert variant="danger" className="text-left">
+                  <Alert variant="danger" className="text-start">
                     {error}
                   </Alert>
                 )}
                 <form onSubmit={handleSubmit}>
                   <InputGroup className="mb-3">
                     <InputGroup.Text>
-                      <FeatherIcon icon="mail" />
+                      <FeatherIcon icon="mail" size={16} />
                     </InputGroup.Text>
                     <Form.Control
                       type="email"
-                      placeholder="Email address"
+                      placeholder="Work email address"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </InputGroup>
-                  <InputGroup className="mb-3">
+                  <InputGroup className="mb-4">
                     <InputGroup.Text>
-                      <FeatherIcon icon="lock" />
+                      <FeatherIcon icon="lock" size={16} />
                     </InputGroup.Text>
                     <Form.Control
                       type="password"
@@ -84,20 +75,14 @@ export default function SignIn1() {
                       required
                     />
                   </InputGroup>
-                  <Button type="submit" className="btn btn-block btn-primary mb-4" disabled={submitting}>
-                    {submitting ? 'Signing in…' : 'Signin'}
+                  <Button type="submit" className="w-100 btn-primary mb-3" disabled={submitting}>
+                    {submitting ? 'Signing in…' : 'Sign In'}
                   </Button>
                 </form>
-                <p className="mb-2 text-muted">
-                  Forgot password?{' '}
-                  <NavLink to="#" className="f-w-400">
-                    Reset
-                  </NavLink>
-                </p>
-                <p className="mb-0 text-muted">
-                  Don’t have an account?{' '}
-                  <NavLink to="/register" className="f-w-400">
-                    Signup
+                <p className="mb-0 text-muted small">
+                  Don&apos;t have an account?{' '}
+                  <NavLink to="/register" className="fw-semibold">
+                    Create account
                   </NavLink>
                 </p>
               </Card.Body>

@@ -1,25 +1,14 @@
-// Register view. Mirrors login.jsx: validates locally that password is at
-// least 8 chars, calls AuthContext.register, and navigates on success.
-// Backend returns 409 DUPLICATE_KEY if the email is already taken; the
-// Alert surfaces that without any special handling here.
+// Register view. Submits to POST /api/auth/register via AuthContext.
 import { useContext, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
-// react-bootstrap
 import { Alert, Button, Card, Col, Form, InputGroup, Row } from 'react-bootstrap';
-
-// third party
 import FeatherIcon from 'feather-icons-react';
 
-// project imports
+import BrandLogo from 'components/BrandLogo';
 import { AuthContext } from 'contexts/AuthContext';
 
-// assets
-import logoDark from 'assets/images/logo-dark.svg';
-
-// -----------------------|| SignUp 1 ||-----------------------//
-
-export default function SignUp1() {
+export default function SignUp() {
   const { register } = useContext(AuthContext);
   const navigate = useNavigate();
 
@@ -39,7 +28,7 @@ export default function SignUp1() {
     setSubmitting(true);
     try {
       await register({ name, email, password });
-      navigate('/dashboard/sales', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Registration failed');
     } finally {
@@ -50,31 +39,34 @@ export default function SignUp1() {
   return (
     <div className="auth-wrapper">
       <div className="auth-content text-center">
-        <Card className="borderless">
+        <Card className="borderless shadow-sm">
           <Row className="align-items-center text-center">
             <Col>
-              <Card.Body className="card-body">
-                <img src={logoDark} alt="" className="img-fluid mb-4" />
-                <h4 className="mb-3 f-w-400">Sign up</h4>
+              <Card.Body className="card-body p-4 p-sm-5">
+                <div className="d-flex justify-content-center mb-4">
+                  <BrandLogo variant="dark" showTagline size={40} />
+                </div>
+                <h4 className="mb-1 fw-semibold">Create your account</h4>
+                <p className="text-muted small mb-4">Join your organization&apos;s employee portal.</p>
                 {error && (
-                  <Alert variant="danger" className="text-left">
+                  <Alert variant="danger" className="text-start">
                     {error}
                   </Alert>
                 )}
                 <form onSubmit={handleSubmit}>
                   <InputGroup className="mb-3">
                     <InputGroup.Text>
-                      <FeatherIcon icon="user" />
+                      <FeatherIcon icon="user" size={16} />
                     </InputGroup.Text>
-                    <Form.Control type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+                    <Form.Control type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
                   </InputGroup>
                   <InputGroup className="mb-3">
                     <InputGroup.Text>
-                      <FeatherIcon icon="mail" />
+                      <FeatherIcon icon="mail" size={16} />
                     </InputGroup.Text>
                     <Form.Control
                       type="email"
-                      placeholder="Email address"
+                      placeholder="Work email address"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -82,7 +74,7 @@ export default function SignUp1() {
                   </InputGroup>
                   <InputGroup className="mb-4">
                     <InputGroup.Text>
-                      <FeatherIcon icon="lock" />
+                      <FeatherIcon icon="lock" size={16} />
                     </InputGroup.Text>
                     <Form.Control
                       type="password"
@@ -93,14 +85,14 @@ export default function SignUp1() {
                       minLength={8}
                     />
                   </InputGroup>
-                  <Button type="submit" className="btn-block mb-4" disabled={submitting}>
-                    {submitting ? 'Creating…' : 'Sign up'}
+                  <Button type="submit" className="w-100 btn-primary mb-3" disabled={submitting}>
+                    {submitting ? 'Creating account…' : 'Create Account'}
                   </Button>
                 </form>
-                <p className="mb-2">
+                <p className="mb-0 text-muted small">
                   Already have an account?{' '}
-                  <NavLink to="/login" className="f-w-400">
-                    Signin
+                  <NavLink to="/login" className="fw-semibold">
+                    Sign in
                   </NavLink>
                 </p>
               </Card.Body>
