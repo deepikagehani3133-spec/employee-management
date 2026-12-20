@@ -36,7 +36,7 @@ export default function Material() {
               <Card.Title as="h5">Material Icon</Card.Title>
               <p>
                 Use material two tone icon with{' '}
-                <code>&lt;i class="material-icons-two-tone"&gt; &lt;&lt; Copyed code &gt;&gt;&lt;/i&gt; in you html code</code>
+                <code>&lt;i class=&quot;material-icons-two-tone&quot;&gt; &lt;&lt; Copyed code &gt;&gt;&lt;/i&gt; in you html code</code>
               </p>
             </Card.Header>
             <Card.Body className="text-center">

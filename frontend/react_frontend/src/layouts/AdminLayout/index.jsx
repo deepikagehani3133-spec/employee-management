@@ -47,7 +47,6 @@ export default function AdminLayout() {
             </Suspense>
           </>
         </div>
-        
       </div>
     </>
   );

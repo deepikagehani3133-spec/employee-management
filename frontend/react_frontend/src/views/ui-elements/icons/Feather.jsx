@@ -36,7 +36,7 @@ export default function Feather() {
             <Card.Header>
               <Card.Title as="h5">Feather Icon</Card.Title>
               <p>
-                Use svg icon with <code>&lt;FeatherIcon icon="&lt;&lt; Copyed code &gt;&gt;"&gt;</code> in you html code
+                Use svg icon with <code>&lt;FeatherIcon icon=&quot;&lt;&lt; Copyed code &gt;&gt;&quot;&gt;</code> in you html code
               </p>
             </Card.Header>
             <Card.Body className="text-center">

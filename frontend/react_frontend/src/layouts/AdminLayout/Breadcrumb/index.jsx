@@ -16,8 +16,7 @@ import { BASE_TITLE } from 'config/constant';
 export default function Breadcrumb() {
   const [main, setMain] = useState({});
   const [item, setItem] = useState({});
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  // @ts-ignore
+  /* eslint-disable-next-line no-unused-vars */
   const location = useLocation();
 
   useEffect(() => {

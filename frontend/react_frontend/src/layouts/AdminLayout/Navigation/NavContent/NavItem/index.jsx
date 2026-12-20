@@ -20,8 +20,7 @@ export default function NavItem({ item }) {
   const windowSize = useWindowSize();
   const configContext = useContext(ConfigContext);
   const { dispatch } = configContext;
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  // @ts-ignore
+  /* eslint-disable-next-line no-unused-vars */
   const location = useLocation();
 
   let itemTitle = item.title;
@@ -38,10 +37,6 @@ export default function NavItem({ item }) {
     );
   }
 
-  let itemTarget = '';
-  if (item.target) {
-    itemTarget = '_blank';
-  }
   let navItemClass = ['pc-item'];
   const currentIndex = document.location.pathname
     .toString()

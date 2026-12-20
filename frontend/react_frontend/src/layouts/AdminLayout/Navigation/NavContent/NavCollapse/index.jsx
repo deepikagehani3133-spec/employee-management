@@ -22,8 +22,7 @@ export default function NavCollapse({ collapse, type }) {
   const configContext = useContext(ConfigContext);
   const { dispatch } = configContext;
   const windowSize = useWindowSize();
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  // @ts-ignore
+  /* eslint-disable-next-line no-unused-vars */
   const location = useLocation();
 
   const { isOpen, isTrigger, collapseLayout } = configContext.state;

@@ -950,7 +950,10 @@ export default function LeaveManagement() {
             {adjustError && <Alert variant="danger">{adjustError}</Alert>}
             <Form.Group className="mb-3" controlId="adj-type">
               <Form.Label>Leave Type</Form.Label>
-              <Form.Select value={adjustForm.leaveTypeCode} onChange={(e) => setAdjustForm({ ...adjustForm, leaveTypeCode: e.target.value })}>
+              <Form.Select
+                value={adjustForm.leaveTypeCode}
+                onChange={(e) => setAdjustForm({ ...adjustForm, leaveTypeCode: e.target.value })}
+              >
                 {(empBalanceData?.leaveTypes || leaveTypes).map((lt) => (
                   <option key={lt.code} value={lt.code}>
                     {lt.label} (Current: {empBalanceData?.leaveBalances?.[lt.code] ?? 0})
