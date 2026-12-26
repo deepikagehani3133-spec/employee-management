@@ -32,6 +32,9 @@ const loginUser = async ({ email, password }) => {
   if (!user) {
     throw AppError.unauthorized('Invalid credentials');
   }
+  if (user.isActive === false) {
+    throw AppError.unauthorized('Account has been deactivated');
+  }
   const ok = await compare(password, user.passwordHash);
   if (!ok) {
     throw AppError.unauthorized('Invalid credentials');

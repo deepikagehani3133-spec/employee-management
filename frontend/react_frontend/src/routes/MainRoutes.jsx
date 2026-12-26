@@ -21,6 +21,7 @@ const EmployeeEdit = lazy(() => import('../views/employees/EmployeeEdit'));
 
 const LeaveManagement = lazy(() => import('../views/leaves/LeaveManagement'));
 const AttendanceManagement = lazy(() => import('../views/attendance/AttendanceManagement'));
+const LifecycleManagement = lazy(() => import('../views/lifecycle/LifecycleManagement'));
 const AdminSettings = lazy(() => import('../views/settings/AdminSettings'));
 
 const MainRoutes = {
@@ -121,10 +122,25 @@ const MainRoutes = {
               )
             },
             {
+              path: '/onboarding',
+              element: (
+                <RequirePermission permissions={['lifecycle.self', 'lifecycle.manage', 'assets.manage']}>
+                  <LifecycleManagement />
+                </RequirePermission>
+              )
+            },
+            {
               path: '/settings',
               element: (
                 <RequirePermission
-                  permissions={['settings.manage', 'leaves.types.manage', 'holidays.manage', 'roles.manage', 'users.manage']}
+                  permissions={[
+                    'settings.manage',
+                    'leaves.types.manage',
+                    'holidays.manage',
+                    'lifecycle.templates.manage',
+                    'roles.manage',
+                    'users.manage'
+                  ]}
                 >
                   <AdminSettings />
                 </RequirePermission>

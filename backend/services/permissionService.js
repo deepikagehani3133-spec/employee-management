@@ -6,16 +6,16 @@ const AppError = require('../utils/AppError');
 const KEY_REGEX = /^[a-z][a-z0-9_.-]{1,63}$/;
 
 const ensureDefaultPermissions = async () => {
-  const existingCount = await permissionRepo.count();
-  if (existingCount === 0) {
-    const seedDocs = PERMISSION_CATALOG.map((p) => ({
-      key: p.key,
-      group: p.group,
-      label: p.label,
-      description: p.description || '',
-      isSystem: true,
-    }));
-    await permissionRepo.insertMany(seedDocs);
+  const existingKeys = new Set(await permissionRepo.findAllKeys());
+  const missing = PERMISSION_CATALOG.filter((p) => !existingKeys.has(p.key)).map((p) => ({
+    key: p.key,
+    group: p.group,
+    label: p.label,
+    description: p.description || '',
+    isSystem: true,
+  }));
+  if (missing.length > 0) {
+    await permissionRepo.insertMany(missing);
   }
 };
 

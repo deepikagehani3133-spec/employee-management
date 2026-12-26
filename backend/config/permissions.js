@@ -30,6 +30,12 @@ const PERMISSION_CATALOG = [
   { key: 'settings.manage', group: 'Settings', label: 'Manage work hours, weekends, and OT defaults' },
   { key: 'roles.manage', group: 'Access Control', label: 'Create, edit, and delete roles & permissions' },
   { key: 'users.manage', group: 'Access Control', label: 'View users and assign roles' },
+
+  // Onboarding, Offboarding & Assets
+  { key: 'lifecycle.self', group: 'Lifecycle', label: 'View own onboarding/offboarding tasks and assigned assets' },
+  { key: 'lifecycle.manage', group: 'Lifecycle', label: 'Manage onboarding/offboarding cases and F&F previews' },
+  { key: 'lifecycle.templates.manage', group: 'Lifecycle', label: 'Manage onboarding & offboarding checklist templates' },
+  { key: 'assets.manage', group: 'Lifecycle', label: 'Manage, assign, and return company assets' },
 ];
 
 const PERMISSION_KEYS = PERMISSION_CATALOG.map((p) => p.key);
@@ -64,6 +70,10 @@ const DEFAULT_ROLES = [
       'payroll.finalize',
       'payroll.export',
       'holidays.manage',
+      'lifecycle.self',
+      'lifecycle.manage',
+      'lifecycle.templates.manage',
+      'assets.manage',
     ],
     isSystem: true,
   },
@@ -71,7 +81,7 @@ const DEFAULT_ROLES = [
     name: 'EMPLOYEE',
     label: 'Employee',
     description: 'Standard self-service access for leaves, attendance, overtime, and payslips.',
-    permissions: ['leaves.request', 'attendance.self', 'overtime.self', 'payroll.self'],
+    permissions: ['leaves.request', 'attendance.self', 'overtime.self', 'payroll.self', 'lifecycle.self'],
     isSystem: true,
   },
 ];

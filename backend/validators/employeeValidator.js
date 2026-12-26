@@ -39,6 +39,7 @@ const createEmployeeSchema = z
     email: emailField,
     position: positionField,
     compensation: compensationSchema.optional(),
+    joiningDate: z.string().optional(),
   })
   .strict();
 
@@ -48,6 +49,8 @@ const updateEmployeeSchema = z
     email: emailField.optional(),
     position: positionField.optional(),
     compensation: compensationSchema.optional(),
+    joiningDate: z.string().optional(),
+    employmentStatus: z.enum(['onboarding', 'active', 'notice_period', 'offboarded']).optional(),
   })
   .strict()
   // Reject empty updates so PUT /api/employees/:id with `{}` returns 400

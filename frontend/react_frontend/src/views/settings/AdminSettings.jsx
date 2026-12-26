@@ -8,6 +8,7 @@ import { createLeaveType, deleteLeaveType, listLeaveTypes, updateLeaveType } fro
 import { createHoliday, deleteHoliday, listHolidays, updateHoliday } from 'api/holidays';
 import { createPermission, createRole, deletePermission, deleteRole, getPermissionCatalog, listRoles, updateRole } from 'api/roles';
 import { assignUserRole, listUsers } from 'api/users';
+import ChecklistTemplatesTab from './ChecklistTemplatesTab';
 
 const DAY_OPTIONS = [
   { value: 0, label: 'Sun' },
@@ -28,15 +29,17 @@ export default function AdminSettings() {
   const canHolidays = hasPermission('holidays.manage');
   const canRoles = hasPermission('roles.manage');
   const canUsers = hasPermission('users.manage');
+  const canTemplates = hasPermission('lifecycle.templates.manage');
 
   const firstTab = useMemo(() => {
     if (canSettings) return 'work-settings';
     if (canLeaveTypes) return 'leave-types';
     if (canHolidays) return 'holidays';
+    if (canTemplates) return 'templates';
     if (canRoles) return 'roles';
     if (canUsers) return 'users';
     return 'none';
-  }, [canSettings, canLeaveTypes, canHolidays, canRoles, canUsers]);
+  }, [canSettings, canLeaveTypes, canHolidays, canTemplates, canRoles, canUsers]);
 
   const [activeTab, setActiveTab] = useState(firstTab);
   const [notice, setNotice] = useState(null);
@@ -463,6 +466,13 @@ export default function AdminSettings() {
                 </Nav.Link>
               </Nav.Item>
             )}
+            {canTemplates && (
+              <Nav.Item>
+                <Nav.Link eventKey="templates" className="me-2">
+                  Checklist Templates
+                </Nav.Link>
+              </Nav.Item>
+            )}
             {canRoles && (
               <Nav.Item>
                 <Nav.Link eventKey="roles" className="me-2">
@@ -736,6 +746,13 @@ export default function AdminSettings() {
                     </Table>
                   )}
                 </MainCard>
+              </Tab.Pane>
+            )}
+
+            {/* Checklist Templates */}
+            {canTemplates && (
+              <Tab.Pane eventKey="templates">
+                <ChecklistTemplatesTab onNotify={notify} />
               </Tab.Pane>
             )}
 

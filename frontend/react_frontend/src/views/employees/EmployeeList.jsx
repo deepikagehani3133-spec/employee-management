@@ -6,12 +6,30 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Alert, Button, Col, Modal, Row, Spinner, Table } from 'react-bootstrap';
+import { Alert, Badge, Button, Col, Modal, Row, Spinner, Table } from 'react-bootstrap';
 import MainCard from 'components/Card/MainCard';
 import { AuthContext } from 'contexts/AuthContext';
 import { listEmployees, deleteEmployee } from 'api/employees';
 
 const DEFAULT_LIMIT = 20;
+
+const employmentStatusBadge = (status) => {
+  switch (status) {
+    case 'onboarding':
+      return <Badge bg="primary">Onboarding</Badge>;
+    case 'notice_period':
+      return (
+        <Badge bg="warning" text="dark">
+          Notice Period
+        </Badge>
+      );
+    case 'offboarded':
+      return <Badge bg="secondary">Offboarded</Badge>;
+    case 'active':
+    default:
+      return <Badge bg="success">Active</Badge>;
+  }
+};
 
 // ==============================|| EMPLOYEES LIST ||============================== //
 
@@ -121,6 +139,7 @@ export default function EmployeeList() {
                     <th>Name</th>
                     <th>Email</th>
                     <th>Position</th>
+                    <th>Status</th>
                     {(canWrite || canDelete) && <th style={{ width: 160 }}>Actions</th>}
                   </tr>
                 </thead>
@@ -130,6 +149,7 @@ export default function EmployeeList() {
                       <td>{emp.name}</td>
                       <td>{emp.email}</td>
                       <td>{emp.position}</td>
+                      <td>{employmentStatusBadge(emp.employmentStatus)}</td>
                       {(canWrite || canDelete) && (
                         <td>
                           {canWrite && (

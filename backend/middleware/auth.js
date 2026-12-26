@@ -34,6 +34,9 @@ const requireAuth = async (req, res, next) => {
   if (!user) {
     return next(AppError.unauthorized('User no longer exists'));
   }
+  if (user.isActive === false) {
+    return next(AppError.unauthorized('Account has been deactivated'));
+  }
 
   const role = String(user.role || 'EMPLOYEE').toUpperCase().trim();
   const permissions = await roleService.getPermissionsForRole(role);

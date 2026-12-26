@@ -12,6 +12,7 @@ import { listEmployees } from 'api/employees';
 import { getAllLeaves, getMyBalances, getMyLeaves } from 'api/leaves';
 import { getMyAttendance, listAttendance } from 'api/attendance';
 import { listOvertime } from 'api/overtime';
+import { listLifecycleCases } from 'api/lifecycle';
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -53,7 +54,15 @@ export default function Dashboard() {
   const canAttSelf = hasPermission('attendance.self');
   const canAttVerify = hasPermission('attendance.verify', 'attendance.manage');
   const canOtApprove = hasPermission('overtime.approve');
-  const canSettings = hasPermission('settings.manage', 'leaves.types.manage', 'holidays.manage', 'roles.manage', 'users.manage');
+  const canLifecycleManage = hasPermission('lifecycle.manage');
+  const canSettings = hasPermission(
+    'settings.manage',
+    'leaves.types.manage',
+    'holidays.manage',
+    'lifecycle.templates.manage',
+    'roles.manage',
+    'users.manage'
+  );
 
   const [loading, setLoading] = useState(true);
   const [companyName, setCompanyName] = useState(APP_NAME);
@@ -62,6 +71,8 @@ export default function Dashboard() {
     pendingLeaves: null,
     pendingAttendance: null,
     pendingOvertime: null,
+    activeOnboarding: null,
+    activeOffboarding: null,
     myBalanceTotal: null,
     todayStatus: null
   });
@@ -82,7 +93,7 @@ export default function Dashboard() {
     (async () => {
       setLoading(true);
       try {
-        const [settingsRes, holidaysRes, empRes, allLeavesRes, myLeavesRes, myBalRes, myAttRes, hrAttRes, hrOtRes] =
+        const [settingsRes, holidaysRes, empRes, allLeavesRes, myLeavesRes, myBalRes, myAttRes, hrAttRes, hrOtRes, lifecycleRes] =
           await Promise.allSettled([
             getSystemSettings(),
             listHolidays({ year }),
@@ -92,7 +103,8 @@ export default function Dashboard() {
             canLeaveRequest ? getMyBalances() : Promise.resolve(null),
             canAttSelf ? getMyAttendance(month) : Promise.resolve(null),
             canAttVerify ? listAttendance({ month }) : Promise.resolve(null),
-            canOtApprove ? listOvertime({ month }) : Promise.resolve(null)
+            canOtApprove ? listOvertime({ month }) : Promise.resolve(null),
+            canLifecycleManage ? listLifecycleCases({ status: 'in_progress' }) : Promise.resolve(null)
           ]);
 
         if (cancelled) return;
@@ -108,6 +120,7 @@ export default function Dashboard() {
         const fetchedAllLeaves = allLeavesRes.status === 'fulfilled' && Array.isArray(allLeavesRes.value) ? allLeavesRes.value : [];
         const fetchedAllAtt = hrAttRes.status === 'fulfilled' && Array.isArray(hrAttRes.value) ? hrAttRes.value : [];
         const fetchedAllOt = hrOtRes.status === 'fulfilled' && Array.isArray(hrOtRes.value) ? hrOtRes.value : [];
+        const fetchedLifecycle = lifecycleRes.status === 'fulfilled' && Array.isArray(lifecycleRes.value) ? lifecycleRes.value : [];
 
         setAllLeaves(fetchedAllLeaves);
         setAllAttendance(fetchedAllAtt);
@@ -118,6 +131,8 @@ export default function Dashboard() {
           pendingLeaves: canLeaveApprove ? fetchedAllLeaves.filter((l) => l.status === 'pending').length : null,
           pendingAttendance: canAttVerify ? fetchedAllAtt.filter((a) => a.verificationStatus === 'pending').length : null,
           pendingOvertime: canOtApprove ? fetchedAllOt.filter((o) => o.status === 'pending').length : null,
+          activeOnboarding: canLifecycleManage ? fetchedLifecycle.filter((c) => c.type === 'onboarding').length : null,
+          activeOffboarding: canLifecycleManage ? fetchedLifecycle.filter((c) => c.type === 'offboarding').length : null,
           myBalanceTotal: null,
           todayStatus: null
         };
@@ -149,7 +164,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [canEmployeesRead, canLeaveApprove, canLeaveRequest, canAttSelf, canAttVerify, canOtApprove]);
+  }, [canEmployeesRead, canLeaveApprove, canLeaveRequest, canAttSelf, canAttVerify, canOtApprove, canLifecycleManage]);
 
   // 1. Leave Status Donut Chart (HR / Approver)
   const leaveDonutChart = useMemo(() => {
@@ -369,6 +384,34 @@ export default function Dashboard() {
               <h2 className="mt-2 mb-2 fw-bold text-danger">{stats.pendingOvertime}</h2>
               <Link to="/attendance" className="small text-primary text-decoration-none">
                 Approve overtime &rarr;
+              </Link>
+            </Card.Body>
+          </Card>
+        </Col>
+      )}
+
+      {stats.activeOnboarding !== null && (
+        <Col xl={3} md={6}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Body className="p-4">
+              <small className="text-muted text-uppercase fw-semibold">Active Onboarding</small>
+              <h2 className="mt-2 mb-2 fw-bold text-primary">{stats.activeOnboarding}</h2>
+              <Link to="/onboarding" className="small text-primary text-decoration-none">
+                View checklists &rarr;
+              </Link>
+            </Card.Body>
+          </Card>
+        </Col>
+      )}
+
+      {stats.activeOffboarding !== null && (
+        <Col xl={3} md={6}>
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Body className="p-4">
+              <small className="text-muted text-uppercase fw-semibold">Active Offboarding</small>
+              <h2 className="mt-2 mb-2 fw-bold text-warning">{stats.activeOffboarding}</h2>
+              <Link to="/onboarding" className="small text-primary text-decoration-none">
+                Manage exits &rarr;
               </Link>
             </Card.Body>
           </Card>

@@ -2,6 +2,7 @@ const repo = require('../repositories/employeeRepository');
 const leaveTypeService = require('./leaveTypeService');
 const leaveAdjustmentRepo = require('../repositories/leaveAdjustmentRepository');
 const settingsService = require('./settingsService');
+const lifecycleService = require('./lifecycleService');
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -21,7 +22,7 @@ const listEmployees = async (rawPaging) => {
 
 const getEmployee = (id) => repo.findById(id);
 
-const createEmployee = async (data) => {
+const createEmployee = async (data, actorUserId = null) => {
   const [activeTypes, settings] = await Promise.all([
     leaveTypeService.listLeaveTypes({ activeOnly: true }),
     settingsService.getSettings(),
@@ -30,6 +31,8 @@ const createEmployee = async (data) => {
 
   let payload = {
     ...data,
+    employmentStatus: data.employmentStatus || 'onboarding',
+    joiningDate: data.joiningDate ? new Date(data.joiningDate) : new Date(),
     compensation: {
       monthlySalary: data.compensation?.monthlySalary ?? 0,
       hourlyRate: data.compensation?.hourlyRate ?? 0,
@@ -65,7 +68,14 @@ const createEmployee = async (data) => {
     }
   }
 
-  return employee;
+  // Auto-start default onboarding workflow for the new employee
+  await lifecycleService.startOnboarding(
+    employee._id,
+    { startDate: employee.joiningDate },
+    actorUserId
+  );
+
+  return repo.findById(employee._id);
 };
 
 const updateEmployee = (id, data) => repo.update(id, data);

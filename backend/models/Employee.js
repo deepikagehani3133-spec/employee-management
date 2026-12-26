@@ -39,6 +39,25 @@ const employeeSchema = new mongoose.Schema(
       weekendOtMultiplier: { type: Number, default: 2.0, min: 1 },
       currency: { type: String, default: 'INR', trim: true, uppercase: true, maxlength: 10 },
     },
+    employmentStatus: {
+      type: String,
+      enum: ['onboarding', 'active', 'notice_period', 'offboarded'],
+      default: 'active',
+    },
+    joiningDate: {
+      type: Date,
+      default: Date.now,
+    },
+    lastWorkingDate: {
+      type: Date,
+      default: null,
+    },
+    exitReason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'exitReason must be at most 500 characters'],
+      default: '',
+    },
   },
   { timestamps: true }
 );

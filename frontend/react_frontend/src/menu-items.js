@@ -60,6 +60,15 @@ const menuItems = {
             'payroll.finalize',
             'payroll.export'
           ]
+        },
+        {
+          id: 'onboarding',
+          title: 'Onboarding & Exit',
+          type: 'item',
+          icon: 'material-icons-two-tone',
+          iconname: 'badge',
+          url: '/onboarding',
+          permissions: ['lifecycle.self', 'lifecycle.manage', 'assets.manage']
         }
       ]
     },
@@ -77,7 +86,14 @@ const menuItems = {
           icon: 'material-icons-two-tone',
           iconname: 'settings',
           url: '/settings',
-          permissions: ['settings.manage', 'leaves.types.manage', 'holidays.manage', 'roles.manage', 'users.manage']
+          permissions: [
+            'settings.manage',
+            'leaves.types.manage',
+            'holidays.manage',
+            'lifecycle.templates.manage',
+            'roles.manage',
+            'users.manage'
+          ]
         }
       ]
     }

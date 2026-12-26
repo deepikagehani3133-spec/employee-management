@@ -35,6 +35,14 @@ const userSchema = new mongoose.Schema(
       trim: true,
       uppercase: true,
       default: 'EMPLOYEE'
+    },
+    isActive: {
+      type: Boolean,
+      default: true
+    },
+    deactivatedAt: {
+      type: Date,
+      default: null
     }
   },
   { timestamps: true }

@@ -11,10 +11,14 @@ const Overtime = require('../models/Overtime');
 const PayrollRun = require('../models/PayrollRun');
 const PayrollItem = require('../models/PayrollItem');
 const Role = require('../models/Role');
+const Asset = require('../models/Asset');
+const LifecycleCase = require('../models/LifecycleCase');
+const { DEFAULT_ROLES } = require('../config/permissions');
 const roleService = require('../services/roleService');
 const permissionService = require('../services/permissionService');
 const leaveTypeService = require('../services/leaveTypeService');
 const settingsService = require('../services/settingsService');
+const lifecycleService = require('../services/lifecycleService');
 const { hash } = require('../utils/password');
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -25,10 +29,24 @@ async function seed() {
     await mongoose.connect(env.MONGO_URI);
     console.log('Connected to MongoDB for seeding...');
 
-    // 1. Ensure permissions, default roles, leave types, and settings exist
+    // 1. Ensure permissions, default roles, leave types, checklist templates, and settings exist
     await permissionService.ensureDefaultPermissions();
     await roleService.ensureDefaultRoles();
     await leaveTypeService.ensureDefaultLeaveTypes();
+    await lifecycleService.ensureDefaultTemplates();
+
+    // Sync any newly added system permissions onto existing HR/EMPLOYEE roles
+    for (const def of DEFAULT_ROLES) {
+      if (def.name === 'ADMIN') continue;
+      const existingRole = await Role.findOne({ name: def.name });
+      if (existingRole) {
+        const merged = [...new Set([...(existingRole.permissions || []), ...def.permissions])];
+        if (merged.length !== (existingRole.permissions || []).length) {
+          existingRole.permissions = merged;
+          await existingRole.save();
+        }
+      }
+    }
 
     const settings = await settingsService.getSettings();
     settings.companyName = 'WorkForce HR';
@@ -96,6 +114,8 @@ async function seed() {
       Overtime.deleteMany({}),
       PayrollRun.deleteMany({}),
       PayrollItem.deleteMany({}),
+      Asset.deleteMany({}),
+      LifecycleCase.deleteMany({}),
     ]);
 
     const activeTypes = await leaveTypeService.listLeaveTypes({ activeOnly: true });
@@ -344,16 +364,75 @@ async function seed() {
       },
     ]);
 
+    // 7. Seed sample company assets
+    await Asset.insertMany([
+      {
+        assetTag: 'LAP-101',
+        name: 'MacBook Pro 14"',
+        category: 'laptop',
+        serialNumber: 'MBP-2026-0101',
+        condition: 'good',
+        status: 'assigned',
+        assignedTo: johnEmp._id,
+        assignedAt: new Date(Date.UTC(currentYear, currentMonthIdx, 1)),
+        notes: 'Primary dev machine',
+      },
+      {
+        assetTag: 'IDC-101',
+        name: 'Office Access Badge',
+        category: 'id_card',
+        serialNumber: 'BADGE-0101',
+        condition: 'good',
+        status: 'assigned',
+        assignedTo: johnEmp._id,
+        assignedAt: new Date(Date.UTC(currentYear, currentMonthIdx, 1)),
+      },
+      {
+        assetTag: 'MON-201',
+        name: 'Dell UltraSharp 27" Monitor',
+        category: 'monitor',
+        serialNumber: 'DELL-2026-0201',
+        condition: 'new',
+        status: 'available',
+        notes: 'Spare workstation monitor in IT room',
+      },
+    ]);
+
+    // 8. Seed an in-progress onboarding case for Rahul Verma
+    const onboardingCase = await lifecycleService.startOnboarding(
+      rahulEmp._id,
+      { startDate: new Date(Date.UTC(currentYear, currentMonthIdx, 5)) },
+      hrUser._id
+    );
+    if (onboardingCase && onboardingCase.tasks?.length >= 2) {
+      await lifecycleService.toggleTask(
+        onboardingCase._id,
+        onboardingCase.tasks[0]._id,
+        { isCompleted: true },
+        rahulUser._id,
+        ['lifecycle.self']
+      );
+      await lifecycleService.toggleTask(
+        onboardingCase._id,
+        onboardingCase.tasks[2]._id,
+        { isCompleted: true },
+        hrUser._id,
+        ['lifecycle.manage']
+      );
+    }
+
     console.log('Seeding completed successfully!');
     console.log(`
 Database populated (${monthKey}):
   - Roles: ADMIN, HR, TEAM_LEAD (custom), EMPLOYEE
   - Leave Types: ${activeTypes.map((t) => `${t.code} (${t.defaultAnnualQuota}/yr${t.isPaid ? '' : ', unpaid'})`).join(', ')}
   - Holidays (${currentYear}): 5 paid holidays
-  - Employees: 6 profiles with balances & compensation
+  - Employees: 6 profiles with balances & compensation (Rahul Verma in onboarding)
   - Leaves: 1 approved, 2 pending (plus balance audit trail)
   - Attendance: 2 verified, 2 pending
   - Overtime: 1 approved (2h), 1 pending (1.5h)
+  - Assets: 2 assigned to John Doe, 1 available monitor
+  - Lifecycle: 1 active onboarding case (Rahul Verma, 2 tasks done)
 
 Login accounts:
   - Admin:     admin@example.com / AdminPassword123

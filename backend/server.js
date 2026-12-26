@@ -18,6 +18,8 @@ const roleRoutes = require('./routes/roleRoutes');
 const userRoutes = require('./routes/userRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const holidayRoutes = require('./routes/holidayRoutes');
+const lifecycleRoutes = require('./routes/lifecycleRoutes');
+const assetRoutes = require('./routes/assetRoutes');
 const healthRoutes = require('./routes/healthRoutes');
 const errorHandler = require('./middleware/errorHandler');
 const notFoundHandler = require('./middleware/notFoundHandler');
@@ -72,6 +74,8 @@ app.use('/api/roles', roleRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/holidays', holidayRoutes);
+app.use('/api/lifecycle', lifecycleRoutes);
+app.use('/api/assets', assetRoutes);
 
 // 404 for unknown routes (must come after all route definitions)
 app.use(notFoundHandler);

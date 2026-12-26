@@ -27,7 +27,7 @@ const getOne = async (req, res, next) => {
 
 const create = async (req, res, next) => {
   try {
-    const employee = await service.createEmployee(req.body);
+    const employee = await service.createEmployee(req.body, req.user?.id || null);
     res.status(201).json(employee);
   } catch (err) {
     next(err);
